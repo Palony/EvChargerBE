@@ -2,7 +2,7 @@ package com.wos.evcharger.controller;
 
 import com.wos.evcharger.dto.DailyMixResponse;
 import com.wos.evcharger.dto.OptimalWindowDto;
-import com.wos.evcharger.service.EnergyMixService;
+import com.wos.evcharger.service.DailyMixService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -18,11 +18,11 @@ import java.util.List;
 @Validated
 public class EnergyMixController {
 
-    private final EnergyMixService energyMixService;
+    private final DailyMixService dailyMixService;
 
     @GetMapping("/generation")
     public ResponseEntity<List<DailyMixResponse>> getEnergyMix() {
-        List<DailyMixResponse> data = energyMixService.getThreeDaysAverages();
+        List<DailyMixResponse> data = dailyMixService.getThreeDaysAverages();
         return ResponseEntity.ok(data);
     }
 }

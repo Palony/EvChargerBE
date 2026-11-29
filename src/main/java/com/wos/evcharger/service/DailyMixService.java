@@ -14,21 +14,23 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-@Service
-public class EnergyMixService {
+import static com.wos.evcharger.service.CleanEnergyCalculator.averageCleanEnergy;
+import static com.wos.evcharger.service.CleanEnergyCalculator.roundToTwoDecimals;
 
-    private static final List<String> cleanEnergySources = List.of("biomass", "nuclear", "hydro", "wind", "solar");
+@Service
+public class DailyMixService {
+
     private static final ZoneId UK_ZONE = ZoneId.of("Europe/London");
 
     private final EnergyMixClient energyMixClient;
     private final Clock clock;
 
     @Autowired
-    public EnergyMixService(EnergyMixClient energyMixClient) {
+    public DailyMixService(EnergyMixClient energyMixClient) {
         this(energyMixClient, Clock.systemUTC());
     }
 
-    EnergyMixService(EnergyMixClient energyMixClient, Clock clock) {
+    DailyMixService(EnergyMixClient energyMixClient, Clock clock) {
         this.energyMixClient = energyMixClient;
         this.clock = clock;
     }
@@ -41,27 +43,6 @@ public class EnergyMixService {
         OffsetDateTime to = startOfTodayUk.plusDays(days).toOffsetDateTime();
 
         return energyMixClient.getGeneration(from, to);
-    }
-
-    private Double calculateCleanEnergyForIntervals(List<IntervalDto> intervals) {
-        if (intervals == null || intervals.isEmpty()) {
-            return 0.0;
-        }
-        double totalCleanPercentageInWindow = 0.0;
-
-        for (IntervalDto interval : intervals) {
-            if (interval.getGenerationmix() == null) continue;
-
-            for (GenerationMixDto mix : interval.getGenerationmix()) {
-                if (cleanEnergySources.contains(mix.getFuel().toLowerCase())) {
-                    totalCleanPercentageInWindow += mix.getPerc();
-                }
-            }
-        }
-
-        double average = totalCleanPercentageInWindow / intervals.size();
-
-        return roundToTwoDecimals(average);
     }
 
     public List<DailyMixResponse> getThreeDaysAverages() {
@@ -100,7 +81,7 @@ public class EnergyMixService {
 
             fuelAverages.replaceAll((fuel, average) -> roundToTwoDecimals(average));
 
-            Double cleanEnergy = calculateCleanEnergyForIntervals(intervalsForThisDay);
+            Double cleanEnergy = averageCleanEnergy(intervalsForThisDay);
 
 
             DailyMixResponse dailyResponse = new DailyMixResponse();
@@ -114,9 +95,5 @@ public class EnergyMixService {
         finalResult.sort(Comparator.comparing(DailyMixResponse::getDate));
 
         return finalResult;
-    }
-
-    private double roundToTwoDecimals(double value){
-        return Math.round(value * 100.0) / 100.0;
     }
 }
