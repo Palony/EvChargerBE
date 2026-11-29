@@ -17,9 +17,22 @@ Aplikację webowa dla użytkownika samochodu elektrycznego, która pozwala:
 - `controller/` – REST API, `dto/` – DTO zwracane frontendowi
 - `exception/` – wyjątki + globalny handler
 
-## Zasady
+## Czas i dane energetyczne
 - Czas przechowuj w UTC (`timestamptz`), granice dób licz w `Europe/London`.
 - Czysta energia: biomass, nuclear, hydro, wind, solar.
 - Każda nowa logika w `service/` musi mieć testy jednostkowe.
-- Nie commituj niczego
 - Tłumacz, co zmieniasz i dlaczego 
+
+
+## Rezerwacje
+- Trwają od 1 do 6 pełnych godzin, nie mogą zaczynać się w przeszłości.
+- Rezerwacje tej samej ładowarki nie mogą się nakładać (ograniczenie `EXCLUDE` w bazie); różne ładowarki mogą być zajęte jednocześnie.
+- Anulowanie = zmiana statusu na `CANCELLED`, bez usuwania rekordu.
+- Użytkownik identyfikowany przez nagłówek `X-Client-Id` (przez `CurrentUserProvider`); nigdy nie zwracaj cudzych identyfikatorów.
+- Kody błędów: 400 walidacja, 404 brak zasobu, 409 kolizja, 503 niedostępne zewnętrzne API.
+
+
+## Zasady pracy
+- Każda nowa logika w `service/` musi mieć testy jednostkowe.
+- Nie commituj niczego bez mojej zgody.
+- Tłumacz, co zmieniasz i dlaczego

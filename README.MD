@@ -15,3 +15,17 @@ Testuję miejsca, gdzie błąd nie wywala aplikacji, tylko po cichu daje zły wy
   przez nie paść.
 - **Klient HTTP** – zły format daty w URL-u oznacza dane z innego okresu, a awaria
   API powinna dać czytelny błąd, a nie stack trace.
+- **Rezerwacje – reguły biznesowe** (`ReservationServiceTest`, mocki) – długość 1–6 h,
+  brak startu w przeszłości, 404 dla nieistniejącej ładowarki, 409 przy kolizji.
+  Odpowiedź nie zawiera `clientId`.
+- **Rezerwacje – baza danych** (`ReservationServiceIntegrationTest`, Testcontainers) –
+  mocki nie sprawdzą ograniczeń z migracji, więc testy idą na prawdziwym Postgresie:
+  - nakładające się rezerwacje → 409, „styk w styk” (np. 10–12 i 12–14) dozwolone,
+  - anulowana rezerwacja zwalnia termin,
+  - `EXCLUDE` blokuje kolizję nawet z pominięciem serwisu, `CHECK` odrzuca 7 h,
+  - 8 równoległych żądań na ten sam termin → dokładnie 1 sukces, 7 × 409.
+    To jedyny test wyścigu: dwa żądania mogą jednocześnie przejść sprawdzenie
+    w serwisie i wtedy rozstrzyga baza.
+
+Testy z bazą wymagają uruchomionego Dockera (kontener `postgres:17-alpine`);
+żaden test nie łączy się z Supabase.

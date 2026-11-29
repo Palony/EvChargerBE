@@ -34,7 +34,6 @@ class HttpEnergyMixClientTest {
         client = new HttpEnergyMixClient(builder, BASE_URL);
     }
 
-    // API wymaga dosłownego ":" w dacie (nie %3A)
     @Test
     void sendsDatesConvertedToUtc() {
         server.expect(requestTo(BASE_URL + "/2026-06-14T23:00Z/2026-06-17T23:00Z"))
