@@ -18,7 +18,6 @@ Aplikację webowa dla użytkownika samochodu elektrycznego, która pozwala:
 - `exception/` – wyjątki + globalny handler
 
 ## Zasady
-- DTO jako `record`.
 - Czas przechowuj w UTC (`timestamptz`), granice dób licz w `Europe/London`.
 - Czysta energia: biomass, nuclear, hydro, wind, solar.
 - Każda nowa logika w `service/` musi mieć testy jednostkowe.
