@@ -34,10 +34,10 @@ class HttpEnergyMixClientTest {
         client = new HttpEnergyMixClient(builder, BASE_URL);
     }
 
-    // RestClient koduje ":" w zmiennych URI jako %3A – API to dekoduje
+    // API wymaga dosłownego ":" w dacie (nie %3A)
     @Test
     void sendsDatesConvertedToUtc() {
-        server.expect(requestTo(BASE_URL + "/2026-06-14T23%3A00Z/2026-06-17T23%3A00Z"))
+        server.expect(requestTo(BASE_URL + "/2026-06-14T23:00Z/2026-06-17T23:00Z"))
                 .andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess("{\"data\":[]}", MediaType.APPLICATION_JSON));
 
@@ -56,7 +56,7 @@ class HttpEnergyMixClientTest {
                    "generationmix":[{"fuel":"wind","perc":42.5},{"fuel":"gas","perc":57.5}]}
                 ]}
                 """;
-        server.expect(requestTo(BASE_URL + "/2026-01-15T00%3A00Z/2026-01-16T00%3A00Z"))
+        server.expect(requestTo(BASE_URL + "/2026-01-15T00:00Z/2026-01-16T00:00Z"))
                 .andRespond(withSuccess(json, MediaType.APPLICATION_JSON));
 
         List<IntervalDto> result = client.getGeneration(
@@ -76,7 +76,7 @@ class HttpEnergyMixClientTest {
 
     @Test
     void serverError_throwsExternalApiException() {
-        server.expect(requestTo(BASE_URL + "/2026-01-15T00%3A00Z/2026-01-16T00%3A00Z"))
+        server.expect(requestTo(BASE_URL + "/2026-01-15T00:00Z/2026-01-16T00:00Z"))
                 .andRespond(withServerError());
 
         assertThatThrownBy(() -> client.getGeneration(
@@ -87,7 +87,7 @@ class HttpEnergyMixClientTest {
 
     @Test
     void responseWithoutData_throwsExternalApiException() {
-        server.expect(requestTo(BASE_URL + "/2026-01-15T00%3A00Z/2026-01-16T00%3A00Z"))
+        server.expect(requestTo(BASE_URL + "/2026-01-15T00:00Z/2026-01-16T00:00Z"))
                 .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
 
         assertThatThrownBy(() -> client.getGeneration(

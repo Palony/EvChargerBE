@@ -23,7 +23,7 @@ import java.util.List;
 public class EnergyMixController {
 
     private final DailyMixService dailyMixService;
-    private final OptimalWindowService optimalWindowService
+    private final OptimalWindowService optimalWindowService;
 
     @GetMapping("/generation")
     public ResponseEntity<List<DailyMixResponse>> getEnergyMix() {

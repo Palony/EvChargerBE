@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.util.DefaultUriBuilderFactory;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -22,8 +23,12 @@ public class HttpEnergyMixClient implements EnergyMixClient {
     private final RestClient restClient;
 
     public HttpEnergyMixClient(RestClient.Builder builder, @Value("${api.url}") String apiUrl) {
+        // API nie akceptuje ":" zakodowanego jako %3A – kodujemy tylko znaki niedozwolone w ścieżce
+        DefaultUriBuilderFactory uriFactory = new DefaultUriBuilderFactory(apiUrl);
+        uriFactory.setEncodingMode(DefaultUriBuilderFactory.EncodingMode.URI_COMPONENT);
+
         this.restClient = builder
-                .baseUrl(apiUrl)
+                .uriBuilderFactory(uriFactory)
                 .build();
     }
 
