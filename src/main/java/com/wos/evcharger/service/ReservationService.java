@@ -19,6 +19,8 @@ import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 
 @Service
@@ -26,6 +28,10 @@ public class ReservationService {
 
     static final int MIN_HOURS = 1;
     static final int MAX_HOURS = 6;
+    /** Rezerwacja może zaczynać się najpóźniej w dniu "dziś + 1 miesiąc" (czas Londynu). */
+    static final int MAX_MONTHS_AHEAD = 1;
+
+    private static final ZoneId UK_ZONE = ZoneId.of("Europe/London");
 
     /** SQLSTATE PostgreSQL dla naruszenia ograniczenia EXCLUDE. */
     private static final String EXCLUSION_VIOLATION = "23P01";
@@ -138,6 +144,12 @@ public class ReservationService {
         }
         if (request.startTime().toInstant().isBefore(Instant.now(clock))) {
             throw new InvalidReservationException("Reservation cannot start in the past");
+        }
+        LocalDate latestStartDay = LocalDate.now(clock.withZone(UK_ZONE)).plusMonths(MAX_MONTHS_AHEAD);
+        LocalDate startDay = request.startTime().atZoneSameInstant(UK_ZONE).toLocalDate();
+        if (startDay.isAfter(latestStartDay)) {
+            throw new InvalidReservationException(
+                    "Reservation can start at most " + MAX_MONTHS_AHEAD + " month ahead (latest " + latestStartDay + ")");
         }
     }
 

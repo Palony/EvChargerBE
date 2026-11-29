@@ -18,6 +18,10 @@ Testuję miejsca, gdzie błąd nie wywala aplikacji, tylko po cichu daje zły wy
 - **Rezerwacje – reguły biznesowe** (`ReservationServiceTest`, mocki) – długość 1–6 h,
   brak startu w przeszłości, 404 dla nieistniejącej ładowarki, 409 przy kolizji.
   Odpowiedź nie zawiera `clientId`.
+- **Rezerwacje – limit miesiąca** (`ReservationServiceTest`) – start najpóźniej w dniu
+  „dziś + 1 miesiąc”. Testy sprawdzają granicę z obu stron (ostatni dzień przechodzi, następny
+  dostaje 400) i to, że liczy się data w Londynie, a nie w UTC: latem 23:30 UTC to już
+  następny dzień w Londynie. Pomyłka o jeden dzień na granicy to najczęstszy błąd w takich regułach.
 - **Rezerwacje – baza danych** (`ReservationServiceIntegrationTest`, Testcontainers) –
   mocki nie sprawdzą ograniczeń z migracji, więc testy idą na prawdziwym Postgresie:
   - nakładające się rezerwacje → 409, „styk w styk” (np. 10–12 i 12–14) dozwolone,

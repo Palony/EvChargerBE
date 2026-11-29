@@ -131,6 +131,33 @@ class ReservationServiceTest {
     }
 
     @Test
+    void acceptsStartOnTheLastDayOfTheMonthAhead() {
+        // NOW = 15.01 10:00 UTC, więc ostatni dozwolony dzień to 15.02 (czas Londynu = UTC zimą).
+        ReservationDto dto = service.createReservation(CLIENT, request("2026-02-15T23:00:00Z", 1));
+
+        assertThat(dto.startTime()).isEqualTo(Instant.parse("2026-02-15T23:00:00Z"));
+    }
+
+    @Test
+    void rejectsStartMoreThanOneMonthAhead() {
+        assertThatThrownBy(() -> service.createReservation(CLIENT, request("2026-02-16T00:00:00Z", 1)))
+                .isInstanceOf(InvalidReservationException.class)
+                .hasMessageContaining("month ahead");
+        verify(reservationRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void monthAheadLimitUsesLondonDate() {
+        // 16.06 00:30 w Londynie (BST) to jeszcze 15.06 23:30 UTC; liczy się data w Londynie.
+        ReservationService summerService =
+                new ReservationService(reservationRepository, chargerRepository, clockAt("2026-05-15T10:00:00Z"));
+
+        assertThatThrownBy(() -> summerService.createReservation(CLIENT, request("2026-06-15T23:30:00Z", 1)))
+                .isInstanceOf(InvalidReservationException.class)
+                .hasMessageContaining("month ahead");
+    }
+
+    @Test
     void rejectsMissingFields() {
         assertThatThrownBy(() -> service.createReservation(CLIENT, request(null, 1)))
                 .isInstanceOf(InvalidReservationException.class);
