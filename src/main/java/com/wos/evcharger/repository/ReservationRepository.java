@@ -25,4 +25,10 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
 
     @EntityGraph(attributePaths = "charger")
     List<Reservation> findByClientIdOrderByStartTimeAsc(String clientId);
+
+    /** Rezerwacje, które jeszcze się nie skończyły (endTime > now). */
+    List<Reservation> findByStatusAndEndTimeAfterOrderByStartTimeAsc(ReservationStatus status, Instant now);
+
+    List<Reservation> findByChargerIdAndStatusAndEndTimeAfterOrderByStartTimeAsc(
+            Long chargerId, ReservationStatus status, Instant now);
 }

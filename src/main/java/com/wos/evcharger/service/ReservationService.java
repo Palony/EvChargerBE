@@ -1,6 +1,7 @@
 package com.wos.evcharger.service;
 
 import com.wos.evcharger.dto.CreateReservationRequest;
+import com.wos.evcharger.dto.OccupiedSlotDto;
 import com.wos.evcharger.dto.ReservationDto;
 import com.wos.evcharger.entity.Charger;
 import com.wos.evcharger.entity.Reservation;
@@ -86,6 +87,18 @@ public class ReservationService {
         }
         return reservationRepository.findByClientIdOrderByStartTimeAsc(clientId).stream()
                 .map(ReservationService::toDto)
+                .toList();
+    }
+
+    public List<OccupiedSlotDto> getOccupiedSlots(Long chargerId) {
+        Instant now = Instant.now(clock);
+        List<Reservation> reservations = chargerId == null
+                ? reservationRepository.findByStatusAndEndTimeAfterOrderByStartTimeAsc(ReservationStatus.ACTIVE, now)
+                : reservationRepository.findByChargerIdAndStatusAndEndTimeAfterOrderByStartTimeAsc(
+                        chargerId, ReservationStatus.ACTIVE, now);
+
+        return reservations.stream()
+                .map(r -> new OccupiedSlotDto(r.getCharger().getId(), r.getStartTime(), r.getEndTime()))
                 .toList();
     }
 

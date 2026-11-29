@@ -1,6 +1,7 @@
 package com.wos.evcharger.service;
 
 import com.wos.evcharger.dto.CreateReservationRequest;
+import com.wos.evcharger.dto.OccupiedSlotDto;
 import com.wos.evcharger.dto.ReservationDto;
 import com.wos.evcharger.entity.Charger;
 import com.wos.evcharger.entity.Reservation;
@@ -274,5 +275,27 @@ class ReservationServiceTest {
         assertThatThrownBy(() -> service.getReservations(" "))
                 .isInstanceOf(InvalidReservationException.class);
         verifyNoInteractions(reservationRepository);
+    }
+
+    // ---------- zajęte terminy (kalendarz) ----------
+
+    @Test
+    void occupiedSlots_returnsActiveNotFinishedReservationsWithoutIds() {
+        when(reservationRepository.findByStatusAndEndTimeAfterOrderByStartTimeAsc(
+                ReservationStatus.ACTIVE, Instant.parse(NOW)))
+                .thenReturn(List.of(existing(ReservationStatus.ACTIVE)));
+
+        assertThat(service.getOccupiedSlots(null)).containsExactly(new OccupiedSlotDto(1L,
+                Instant.parse("2026-01-15T12:00:00Z"), Instant.parse("2026-01-15T13:00:00Z")));
+    }
+
+    @Test
+    void occupiedSlots_withChargerId_filtersByCharger() {
+        when(reservationRepository.findByChargerIdAndStatusAndEndTimeAfterOrderByStartTimeAsc(
+                1L, ReservationStatus.ACTIVE, Instant.parse(NOW)))
+                .thenReturn(List.of(existing(ReservationStatus.ACTIVE)));
+
+        assertThat(service.getOccupiedSlots(1L)).hasSize(1);
+        verify(reservationRepository, never()).findByStatusAndEndTimeAfterOrderByStartTimeAsc(any(), any());
     }
 }
