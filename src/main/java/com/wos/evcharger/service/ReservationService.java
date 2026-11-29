@@ -18,6 +18,7 @@ import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 
 @Service
 public class ReservationService {
@@ -76,6 +77,33 @@ public class ReservationService {
         }
 
         return toDto(saved);
+    }
+
+    /** Wszystkie rezerwacje klienta (także anulowane), od najwcześniejszej. */
+    public List<ReservationDto> getReservations(String clientId) {
+        if (clientId == null || clientId.isBlank()) {
+            throw new InvalidReservationException("Client id is required");
+        }
+        return reservationRepository.findByClientIdOrderByStartTimeAsc(clientId).stream()
+                .map(ReservationService::toDto)
+                .toList();
+    }
+
+    /** Anulowanie = zmiana statusu na CANCELLED, rekord zostaje w bazie. */
+    public ReservationDto cancelReservation(String clientId, Long reservationId) {
+        if (clientId == null || clientId.isBlank()) {
+            throw new InvalidReservationException("Client id is required");
+        }
+        // Cudza rezerwacja = 404, żeby nie zdradzać, że istnieje.
+        Reservation reservation = reservationRepository.findByIdAndClientId(reservationId, clientId)
+                .orElseThrow(() -> new ResourceNotFoundException("Reservation " + reservationId + " not found"));
+
+        if (reservation.getStatus() == ReservationStatus.CANCELLED) {
+            throw new ReservationConflictException("Reservation is already cancelled");
+        }
+
+        reservation.setStatus(ReservationStatus.CANCELLED);
+        return toDto(reservationRepository.save(reservation));
     }
 
     private void validate(String clientId, CreateReservationRequest request) {

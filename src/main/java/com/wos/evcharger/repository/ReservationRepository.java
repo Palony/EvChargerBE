@@ -2,9 +2,12 @@ package com.wos.evcharger.repository;
 
 import com.wos.evcharger.entity.Reservation;
 import com.wos.evcharger.entity.ReservationStatus;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
 
 public interface ReservationRepository extends JpaRepository<Reservation, Long> {
 
@@ -15,4 +18,11 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
      */
     boolean existsByChargerIdAndStatusAndStartTimeBeforeAndEndTimeAfter(
             Long chargerId, ReservationStatus status, Instant end, Instant start);
+
+    /** Rezerwacja tylko jeśli należy do danego klienta; ładowarka dociągana od razu (potrzebna w DTO). */
+    @EntityGraph(attributePaths = "charger")
+    Optional<Reservation> findByIdAndClientId(Long id, String clientId);
+
+    @EntityGraph(attributePaths = "charger")
+    List<Reservation> findByClientIdOrderByStartTimeAsc(String clientId);
 }

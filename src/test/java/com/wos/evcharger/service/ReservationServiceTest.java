@@ -20,6 +20,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static com.wos.evcharger.service.TestIntervals.clockAt;
@@ -207,5 +208,71 @@ class ReservationServiceTest {
 
         assertThatThrownBy(() -> service.createReservation(CLIENT, request("2026-01-15T12:00:00Z", 1)))
                 .isSameAs(fkViolation);
+    }
+
+    // ---------- anulowanie ----------
+
+    private Reservation existing(ReservationStatus status) {
+        Reservation r = new Reservation();
+        r.setId(5L);
+        r.setCharger(charger);
+        r.setClientId(CLIENT);
+        r.setStartTime(Instant.parse("2026-01-15T12:00:00Z"));
+        r.setEndTime(Instant.parse("2026-01-15T13:00:00Z"));
+        r.setStatus(status);
+        return r;
+    }
+
+    @Test
+    void cancel_ownActiveReservation_setsStatusCancelledWithoutDeleting() {
+        Reservation r = existing(ReservationStatus.ACTIVE);
+        when(reservationRepository.findByIdAndClientId(5L, CLIENT)).thenReturn(Optional.of(r));
+        when(reservationRepository.save(r)).thenReturn(r);
+
+        ReservationDto result = service.cancelReservation(CLIENT, 5L);
+
+        assertThat(result.status()).isEqualTo(ReservationStatus.CANCELLED);
+        verify(reservationRepository).save(r);
+        verify(reservationRepository, never()).delete(any());
+    }
+
+    @Test
+    void cancel_reservationOfAnotherClient_throwsNotFound() {
+        // repozytorium szuka po (id, clientId), więc cudza rezerwacja = brak wyniku
+        when(reservationRepository.findByIdAndClientId(5L, "intruder")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.cancelReservation("intruder", 5L))
+                .isInstanceOf(ResourceNotFoundException.class);
+        verify(reservationRepository, never()).save(any());
+    }
+
+    @Test
+    void cancel_alreadyCancelled_throwsConflict() {
+        when(reservationRepository.findByIdAndClientId(5L, CLIENT))
+                .thenReturn(Optional.of(existing(ReservationStatus.CANCELLED)));
+
+        assertThatThrownBy(() -> service.cancelReservation(CLIENT, 5L))
+                .isInstanceOf(ReservationConflictException.class);
+        verify(reservationRepository, never()).save(any());
+    }
+
+    // ---------- pobieranie swoich rezerwacji ----------
+
+    @Test
+    void getReservations_returnsOnlyClientReservationsAsDto() {
+        when(reservationRepository.findByClientIdOrderByStartTimeAsc(CLIENT))
+                .thenReturn(List.of(existing(ReservationStatus.ACTIVE)));
+
+        assertThat(service.getReservations(CLIENT)).containsExactly(new ReservationDto(5L, 1L, "CH-01",
+                Instant.parse("2026-01-15T12:00:00Z"), Instant.parse("2026-01-15T13:00:00Z"),
+                ReservationStatus.ACTIVE));
+        verify(reservationRepository).findByClientIdOrderByStartTimeAsc(CLIENT);
+    }
+
+    @Test
+    void getReservations_missingClientId_throwsBadRequest() {
+        assertThatThrownBy(() -> service.getReservations(" "))
+                .isInstanceOf(InvalidReservationException.class);
+        verifyNoInteractions(reservationRepository);
     }
 }
