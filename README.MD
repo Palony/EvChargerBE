@@ -5,7 +5,109 @@
 1. Plik `.env` w katalogu projektu: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`.
 2. `docker compose up --build` → aplikacja na `http://localhost:8080`.
 
-Sekrety nie trafiają do obrazu (`.dockerignore`), tylko do kontenera przez `env_file`.
+## API
+
+Bazowa ścieżka: `/api`. Czasy w ISO 8601, zwracane w UTC (`...Z`).
+
+| Metoda | Ścieżka | Opis | `X-Client-Id` |
+|---|---|---|---|
+| GET | `/api/generation` | Miks energetyczny na dziś, jutro i pojutrze | – |
+| GET | `/api/optimal-Window?hours=N` | Najczystsze okno ładowania w ciągu 48 h | – |
+| GET | `/api/chargers` | Lista ładowarek | – |
+| GET | `/api/reservations` | Moje rezerwacje | wymagany |
+| GET | `/api/reservations/occupied?chargerId=` | Zajęte terminy | – |
+| POST | `/api/reservations` | Nowa rezerwacja | wymagany |
+| PATCH | `/api/reservations/{id}/cancel` | Anulowanie rezerwacji | wymagany |
+
+### Użytkownik – nagłówek `X-Client-Id`
+
+- Identyfikator klienta (np. UUID generowany przez frontend): 1–64 znaki `A-Z a-z 0-9 - _`.
+- Brak lub zły format → `400`.
+
+### `GET /api/generation`
+
+- Średni udział paliw (%) dla 3 dób liczonych w czasie Londynu, posortowane po dacie.
+- `cleanEnergy` – % czystej energii (biomass, nuclear, hydro, wind, solar).
+
+```json
+[
+  {
+    "date": "2026-11-30",
+    "averageGeneration": { "wind": 41.5, "gas": 22.1, "nuclear": 15.3, "...": 0.0 },
+    "cleanEnergy": 68.42
+  }
+]
+```
+
+### `GET /api/optimal-Window?hours=N`
+
+- `hours` – długość ładowania, 1–6 (inaczej `400`).
+- Szuka ciągłego okna o najwyższym średnim % czystej energii w najbliższych 48 h (od najbliższego pełnego półgodzinnego interwału).
+
+```json
+{ "from": "2026-12-01T02:00:00Z", "to": "2026-12-01T05:00:00Z", "cleanEnergy": 74.1 }
+```
+
+### `GET /api/chargers`
+
+```json
+[ { "id": 1, "code": "CH-01", "name": "Ładowarka 1", "location": "Parking A", "powerKw": 22 } ]
+```
+
+### `GET /api/reservations`
+
+- Wszystkie rezerwacje użytkownika (także `CANCELLED`), od najwcześniejszej.
+
+```json
+[
+  {
+    "id": 10, "chargerId": 1, "chargerCode": "CH-01",
+    "startTime": "2026-12-01T10:00:00Z", "endTime": "2026-12-01T12:00:00Z",
+    "status": "ACTIVE"
+  }
+]
+```
+
+### `GET /api/reservations/occupied?chargerId=1`
+
+- Aktywne rezerwacje, które jeszcze się nie skończyły; `chargerId` opcjonalny (bez niego – wszystkie ładowarki).
+- Bez id rezerwacji i danych użytkownika – tylko do zaznaczenia zajętych terminów.
+
+```json
+[ { "chargerId": 1, "startTime": "2026-12-01T10:00:00Z", "endTime": "2026-12-01T12:00:00Z" } ]
+```
+
+### `POST /api/reservations`
+
+```json
+{ "chargerId": 1, "startTime": "2026-12-01T10:00:00Z", "hours": 2 }
+```
+
+- `201` + rezerwacja (format jak w `GET /api/reservations`).
+- `400` – brak pola, `hours` spoza 1–6, start w przeszłości lub później niż „dziś + 1 miesiąc” (data w Londynie).
+- `404` – ładowarka nie istnieje.
+- `409` – termin nakłada się na inną aktywną rezerwację tej ładowarki (styk, np. 10–12 i 12–14, jest dozwolony).
+
+### `PATCH /api/reservations/{id}/cancel`
+
+- Zmienia status na `CANCELLED` (rekord zostaje), zwraca `200` + rezerwację.
+- `404` – rezerwacja nie istnieje lub należy do kogoś innego.
+- `409` – już anulowana.
+
+### Błędy
+
+Format [Problem Details](https://www.rfc-editor.org/rfc/rfc9457) (`application/problem+json`):
+
+```json
+{ "type": "about:blank", "title": "Conflict", "status": 409, "detail": "Charger is already reserved in this time slot", "instance": "/api/reservations" }
+```
+
+| Kod | Kiedy |
+|---|---|
+| 400 | Błędne dane / nagłówek |
+| 404 | Brak zasobu |
+| 409 | Kolizja terminów, ponowne anulowanie |
+| 503 | Carbon Intensity API niedostępne lub zwróciło za mało danych |
 
 ## Testy
 
