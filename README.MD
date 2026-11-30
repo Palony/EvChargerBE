@@ -1,5 +1,17 @@
 # EV Charger – backend
 
+## Technologie
+
+- **Java 21**, **Spring Boot 4.2**, Maven
+- **Spring Web MVC** – REST API, **RestClient** – Carbon Intensity API
+- **Spring Data JPA** (Hibernate), **PostgreSQL** (Supabase)
+- **Flyway** – migracje schematu i dane startowe ładowarek
+- **Bean Validation** – walidacja parametrów
+- **Lombok**
+- **Spring Boot Actuator** – health check
+- **JUnit 5**, **Mockito**, **Testcontainers** (PostgreSQL) – testy
+- **Docker** + Docker Compose – konteneryzacja, wdrożenie na Render
+
 ## Uruchomienie w Dockerze
 
 1. Plik `.env` w katalogu projektu: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`.
