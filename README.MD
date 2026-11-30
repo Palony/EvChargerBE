@@ -12,6 +12,49 @@
 - **JUnit 5**, **Mockito**, **Testcontainers** (PostgreSQL) – testy
 - **Docker** + Docker Compose – konteneryzacja, wdrożenie na Render
 
+## Decyzje projektowe
+
+### Dlaczego te technologie
+
+- **Spring Boot** – gotowe REST, JPA, walidacja, obsługa błędów i klient HTTP w jednym
+  ekosystemie; mniej własnej infrastruktury, więcej czasu na logikę.
+- **PostgreSQL** – ma ograniczenie `EXCLUDE` na zakresach czasu, więc to baza gwarantuje brak
+  nakładających się rezerwacji, nawet przy równoległych żądaniach. W MySQL czy H2 trzeba by
+  to robić blokadami w aplikacji.
+- **Supabase** – darmowy, zarządzany Postgres, bez stawiania własnego serwera.
+- **Flyway** – schemat w wersjonowanych plikach SQL zamiast `ddl-auto=update`; Hibernate tylko
+  sprawdza zgodność (`validate`). Ograniczeń `EXCLUDE`/`CHECK` Hibernate i tak by nie wygenerował.
+- **Testcontainers** – testy z prawdziwym Postgresem; H2 nie obsługuje `EXCLUDE`, więc mocki
+  i baza w pamięci nie sprawdziłyby najważniejszej reguły.
+- **Docker** – ten sam obraz lokalnie i na Renderze; Render nie ma natywnego środowiska Java.
+
+### Kluczowe decyzje w kodzie
+
+- **Kolizje rezerwacji pilnuje baza** – serwis sprawdza kolizję, żeby dać czytelny błąd, ale
+  ostatecznie decyduje `EXCLUDE` (błąd `23P01` → `409`). Dwa równoczesne żądania nie przejdą.
+- **Przedziały `[start, end)`** – rezerwacje „styk w styk” (10–12 i 12–14) są dozwolone.
+- **Czas w UTC, doby w `Europe/London`** – baza trzyma `timestamptz`, a dni i limit „+1 miesiąc”
+  liczone są w czasie brytyjskim, bo dane dotyczą sieci UK (zmiana czasu latem/zimą).
+- **Anulowanie bez usuwania** – status `CANCELLED`; zostaje historia, a `EXCLUDE` obejmuje tylko
+  `ACTIVE`, więc anulowanie od razu zwalnia termin.
+- **`Clock` wstrzykiwany do serwisów** – testy ustawiają dowolny „teraz” (np. dzień zmiany czasu).
+- **Interfejs `EnergyMixClient`** – serwisy nie zależą od HTTP; w testach podmieniany mockiem.
+- **Timeouty klienta HTTP** – zawieszone Carbon Intensity API daje `503`, a nie wiszące żądanie.
+- **Jednolite błędy** – `ProblemDetail` (RFC 9457) z jednego `GlobalExceptionHandler`.
+- **DTO zamiast encji** – odpowiedzi nigdy nie zawierają `clientId` ani cudzych id rezerwacji.
+
+### Dlaczego nie ma autoryzacji
+- Brak czasu na zrobienie dopracozywanej autoryzacji, dlatego zdecydowałem się na prostsze rozwiązanie
+- Zamiast tego frontend wysyła w nagłówku `X-Client-Id` losowy identyfikator (np. UUID).
+  To **identyfikacja, a nie uwierzytelnienie** – kto zna cudzy identyfikator, może działać w jego imieniu.
+- Ryzyko jest ograniczone:
+  - serwer sprawdza format identyfikatora,
+  - cudza rezerwacja zwraca `404` (nie zdradza, że istnieje),
+  - API nigdy nie zwraca cudzych identyfikatorów, więc nie da się ich podejrzeć,
+  - `occupied` pokazuje tylko zajęte terminy, bez danych właściciela.
+- Identyfikator odczytuje tylko `CurrentUserProvider`. Prawdziwe logowanie (Spring Security
+  + JWT/OAuth2) wymaga zmiany tylko w tej klasie – serwisy już dostają `clientId` jako parametr.
+
 ## Uruchomienie w Dockerze
 
 1. Plik `.env` w katalogu projektu: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`.
