@@ -1,5 +1,12 @@
 # EV Charger – backend
 
+## Uruchomienie w Dockerze
+
+1. Plik `.env` w katalogu projektu: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`.
+2. `docker compose up --build` → aplikacja na `http://localhost:8080`.
+
+Sekrety nie trafiają do obrazu (`.dockerignore`), tylko do kontenera przez `env_file`.
+
 ## Testy
 
 Uruchomienie: `.\mvnw.cmd test`

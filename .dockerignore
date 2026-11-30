@@ -1,0 +1,13 @@
+# Sekrety nie mogą trafić do obrazu – przekazywane są przez env_file w compose
+.env
+*.env
+
+target/
+.git/
+.idea/
+*.iml
+.mvn/
+mvnw
+mvnw.cmd
+README.MD
+CLAUDE.MD
